@@ -3,7 +3,7 @@ import schedule
 import time
 import unicodedata
 
-# Hàm khử dấu tiếng Việt để tìm cột chính xác 100%
+# Hàm khử dấu tiếng Việt để tìm cột và sắp xếp chính xác
 def no_accent(s):
     if not s: return ""
     s = s.lower().strip()
@@ -46,8 +46,11 @@ def sync_dual_data():
     print(f"🔄 BẮT ĐẦU CHU KỲ ĐỒNG BỘ: {time.strftime('%Y-%m-%d %H:%M:%S')}")
     print("--------------------------------------------------")
     
-    try: master_ss = client.open_by_url(MASTER_FILE_URL)
-    except Exception as e: print(f"❌ Lỗi File Master: {e}"); return
+    try: 
+        master_ss = client.open_by_url(MASTER_FILE_URL)
+    except Exception as e: 
+        print(f"❌ Lỗi File Master: {e}")
+        return
 
     for district, target_url in DISTRICT_CONFIG.items():
         try:
@@ -70,7 +73,8 @@ def sync_dual_data():
                 ws_dh.clear()
                 if dh_data: ws_dh.update(range_name='A1', values=dh_data)
                 print("  ✔ Đã cập nhật: Auto_Donhang")
-            except: print(f"  ⚠️ Bỏ qua Auto_Donhang (Không có tab DH-{district})")
+            except: 
+                print(f"  ⚠️ Bỏ qua Auto_Donhang (Không có tab DH-{district})")
 
             # --- TÁC VỤ 3: Tách môn Chì / Màu & Đếm số phiếu GV ---
             if kh_data and len(kh_data) > 1:
@@ -115,22 +119,31 @@ def sync_dual_data():
                         for role in roles_in_this_row:
                             teacher_score[name][role] = teacher_score[name].get(role, 0) + 1
 
+                # TẠO DANH SÁCH GIÁO VIÊN VÀ SẮP XẾP THEO ALPHABET
                 gv_export = [["Tên giáo viên", "Chức vụ"]]
-                for name, scores in teacher_score.items():
+                
+                # Sắp xếp dictionary dựa trên tên giáo viên sau khi đã loại bỏ dấu tiếng Việt
+                sorted_teachers = sorted(teacher_score.items(), key=lambda item: no_accent(item[0]))
+                
+                for name, scores in sorted_teachers:
                     main_role = max(scores, key=scores.get) if scores else "Chưa phân loại"
                     gv_export.append([name, main_role])
                 
                 ws_gv = get_or_create_sheet(target_ss, "Auto_Giaovien")
                 ws_gv.batch_clear(["A:B"])
                 ws_gv.update(range_name='A1', values=gv_export)
-                try: ws_gv.format('A1:B1', {'textFormat': {'bold': True}, 'backgroundColor': {'red': 0.9, 'green': 0.9, 'blue': 0.9}})
-                except: pass
+                try: 
+                    ws_gv.format('A1:B1', {'textFormat': {'bold': True}, 'backgroundColor': {'red': 0.9, 'green': 0.9, 'blue': 0.9}})
+                except: 
+                    pass
                 print(f"  ✔ Đã cập nhật: Auto_Giaovien ({len(gv_export)-1} GV)")
 
-        except Exception as e: print(f"  ❌ Lỗi cơ sở {district}: {e}")
+        except Exception as e: 
+            print(f"  ❌ Lỗi cơ sở {district}: {e}")
+        print(f"  ⏳ Tạm nghỉ 8 giây để tránh quá tải Google API...")
+        time.sleep(8)
 
 if __name__ == "__main__":
+    print("\n🚀 ĐANG BẮT ĐẦU ĐỒNG BỘ DỮ LIỆU...")
     sync_dual_data()
-    schedule.every(30).minutes.do(sync_dual_data)
-    print("\n🚀 CHẾ ĐỘ TỰ ĐỘNG ĐÃ KÍCH HOẠT")
-    while True: schedule.run_pending(); time.sleep(1)
+    print("\n✅ ĐÃ HOÀN TẤT ĐỒNG BỘ CHO CHU KỲ NÀY!")
