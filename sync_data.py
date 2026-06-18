@@ -41,6 +41,68 @@ def get_or_create_sheet(spreadsheet, sheet_name):
         if ws.title.strip().lower() == sheet_name.strip().lower(): return ws
     return spreadsheet.add_worksheet(title=sheet_name, rows=1000, cols=50)
 
+# --- HÀM ĐỒNG BỘ TOÀN VẸN DỮ LIỆU + ĐỊNH DẠNG (TRƯỜNG HỢP 1) ---
+def sync_sheet_with_formatting(source_sheet, target_ss, target_sheet_name):
+    # 1. Tìm hoặc tạo sheet đích (Giữ nguyên ID để không đứt công thức/AppSheet)
+    ws_target = get_or_create_sheet(target_ss, target_sheet_name)
+    
+    # 2. Đo đạc kích thước thực tế của dữ liệu nguồn để chuẩn bị mở rộng lưới
+    source_rows = source_sheet.row_count
+    source_cols = source_sheet.col_count
+    
+    # 3. Tạo một bản sao tạm thời từ Master sang file Đích
+    res = source_sheet.copy_to(target_ss.id)
+    temp_sheet_id = res['sheetId']
+    
+    try:
+        # 4. Gửi yêu cầu đồng bộ xử lý hàng loạt (Batch Update)
+        body = {
+            "requests": [
+                {
+                    # [XỬ LÝ 1]: Xóa sạch hoàn toàn cả CHỮ (Value) và MÀU NỀN CŨ (Format) trên sheet đích
+                    "updateCells": {
+                        "range": {"sheetId": ws_target.id},
+                        "fields": "userEnteredValue,userEnteredFormat" 
+                    }
+                },
+                {
+                    # [XỬ LÝ 2]: Kéo giãn kích thước dòng/cột của sheet đích khớp 100% với file Master
+                    "updateSheetProperties": {
+                        "properties": {
+                            "sheetId": ws_target.id,
+                            "gridProperties": {
+                                "rowCount": source_rows,
+                                "columnCount": source_cols
+                            }
+                        },
+                        "fields": "gridProperties(rowCount,columnCount)"
+                    }
+                },
+                {
+                    # [XỬ LÝ 3]: Dán đè toàn bộ dữ liệu kèm màu sắc, viền, font chữ mới từ bản sao sang
+                    "copyPaste": {
+                        "source": {"sheetId": temp_sheet_id},
+                        "destination": {
+                            "sheetId": ws_target.id, 
+                            "startRowIndex": 0, 
+                            "startColumnIndex": 0
+                        },
+                        "pasteType": "PASTE_NORMAL", # Giữ nguyên định dạng màu từ file gốc
+                        "pasteOrientation": "NORMAL"
+                    }
+                }
+            ]
+        }
+        target_ss.batch_update(body)
+        
+    finally:
+        # 5. DỌN DẸP: Ép hệ thống bắt buộc phải xóa bản sao tạm thời để không để lại tab rác
+        try:
+            temp_ws = target_ss.get_worksheet_by_id(temp_sheet_id)
+            target_ss.del_worksheet(temp_ws)
+        except Exception:
+            pass
+
 def sync_dual_data():
     print("\n--------------------------------------------------")
     print(f"🔄 BẮT ĐẦU CHU KỲ ĐỒNG BỘ: {time.strftime('%Y-%m-%d %H:%M:%S')}")
@@ -57,22 +119,18 @@ def sync_dual_data():
             print(f"▶ Xử lý cơ sở: {district}")
             target_ss = client.open_by_url(target_url)
             
-            # --- TÁC VỤ 1: Khách hàng ---
+            # --- TÁC VỤ 1: Khách hàng (Áp dụng Trường hợp 1) ---
             source_kh_sheet = master_ss.worksheet(district)
-            kh_data = source_kh_sheet.get_all_values()
-            ws_kh = get_or_create_sheet(target_ss, "Auto_Khachhang")
-            ws_kh.clear()
-            if kh_data: ws_kh.update(range_name='A1', values=kh_data)
-            print("  ✔ Đã cập nhật: Auto_Khachhang")
+            kh_data = source_kh_sheet.get_all_values() 
+            
+            sync_sheet_with_formatting(source_kh_sheet, target_ss, "Auto_Khachhang")
+            print("  ✔ Đã cập nhật (Kèm định dạng): Auto_Khachhang")
 
-            # --- TÁC VỤ 2: Đơn hàng ---
+            # --- TÁC VỤ 2: Đơn hàng (Áp dụng Trường hợp 1) ---
             try:
                 source_dh_sheet = master_ss.worksheet(f"DH-{district}")
-                dh_data = source_dh_sheet.get_all_values()
-                ws_dh = get_or_create_sheet(target_ss, "Auto_Donhang")
-                ws_dh.clear()
-                if dh_data: ws_dh.update(range_name='A1', values=dh_data)
-                print("  ✔ Đã cập nhật: Auto_Donhang")
+                sync_sheet_with_formatting(source_dh_sheet, target_ss, "Auto_Donhang")
+                print("  ✔ Đã cập nhật (Kèm định dạng): Auto_Donhang")
             except: 
                 print(f"  ⚠️ Bỏ qua Auto_Donhang (Không có tab DH-{district})")
 
@@ -96,13 +154,11 @@ def sync_dual_data():
                     gv_names = [g.strip() for g in gv_string.split(',')]
                     roles_in_this_row = []
 
-                    # Ưu tiên lịch học cụ thể
                     if idx_mau != -1 and len(row) > idx_mau and row[idx_mau].strip(): roles_in_this_row.append("Giáo viên Luyện thi Màu")
                     if idx_chi != -1 and len(row) > idx_chi and row[idx_chi].strip(): roles_in_this_row.append("Giáo viên Luyện thi Chì")
                     if idx_cd != -1 and len(row) > idx_cd and row[idx_cd].strip(): roles_in_this_row.append("Giáo viên Chuyên đề")
                     if idx_tn != -1 and len(row) > idx_tn and row[idx_tn].strip(): roles_in_this_row.append("Giáo viên Thiếu nhi")
 
-                    # Dự phòng bằng Nhóm Lớp
                     if not roles_in_this_row:
                         nhom = row[idx_nhom].upper() if (idx_nhom != -1 and len(row) > idx_nhom) else ""
                         if any(x in nhom for x in ["A1", "A2", "A3"]): 
@@ -119,10 +175,7 @@ def sync_dual_data():
                         for role in roles_in_this_row:
                             teacher_score[name][role] = teacher_score[name].get(role, 0) + 1
 
-                # TẠO DANH SÁCH GIÁO VIÊN VÀ SẮP XẾP THEO ALPHABET
                 gv_export = [["Tên giáo viên", "Chức vụ"]]
-                
-                # Sắp xếp dictionary dựa trên tên giáo viên sau khi đã loại bỏ dấu tiếng Việt
                 sorted_teachers = sorted(teacher_score.items(), key=lambda item: no_accent(item[0]))
                 
                 for name, scores in sorted_teachers:
@@ -133,6 +186,7 @@ def sync_dual_data():
                 ws_gv.batch_clear(["A:B"])
                 ws_gv.update(range_name='A1', values=gv_export)
                 try: 
+                    # Đổ định dạng xám in đậm tiêu chuẩn cho tab giáo viên
                     ws_gv.format('A1:B1', {'textFormat': {'bold': True}, 'backgroundColor': {'red': 0.9, 'green': 0.9, 'blue': 0.9}})
                 except: 
                     pass
@@ -140,6 +194,7 @@ def sync_dual_data():
 
         except Exception as e: 
             print(f"  ❌ Lỗi cơ sở {district}: {e}")
+        
         print(f"  ⏳ Tạm nghỉ 8 giây để tránh quá tải Google API...")
         time.sleep(8)
 

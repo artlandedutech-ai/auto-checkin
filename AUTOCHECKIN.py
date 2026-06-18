@@ -18,7 +18,7 @@ headers = {"X-API-KEY": API_KEY}
 KEYWORDS = ["check in", "checkin", "check-in", "điểm danh", "diem danh", "#diemdanh"]
 
 if FULL_SCAN:
-    START_DATE = datetime(2025, 5, 1, 0, 0, 0)
+    START_DATE = datetime(2025, 6, 16, 0, 0, 0)
     GETFLY_LIMIT = 1000
 else:
     # Quét từ 00:00:00 ngày hôm qua
