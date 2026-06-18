@@ -13,7 +13,7 @@ headers = {"X-API-KEY": API_KEY}
 # --- 2. CẤU HÌNH THỜI GIAN VÀ TỪ KHÓA ---
 # Chạy quét toàn bộ từ mốc thời gian ban đầu
 # Correct order: (year, month, day, hour, minute, second)
-START_DATE = datetime(2026, 5, 1, 0, 0, 0)
+START_DATE = datetime(2026, 6, 15, 0, 0, 0)
 KEYWORDS = ["check in", "checkin", "check-in", "điểm danh", "diem danh", "#diemdanh"]
 
 # --- 3. CẤU HÌNH DANH SÁCH CÁC CƠ SỞ ---

@@ -27,7 +27,35 @@ else:
     GETFLY_LIMIT = 100
 
 # ==========================================
-# 2. DANH SÁCH GID VÀ FILE ĐÍCH
+# 2. KIỂM TRA KẾT NỐI API
+# ==========================================
+def check_getfly_api(api_key):
+    print("Đang kiểm tra kết nối Getfly API...")
+    if not api_key:
+        print("-> [LỖI NGHIÊM TRỌNG] Không tìm thấy API_KEY trong file .env!")
+        return False
+        
+    # Đã sửa lại endpoint thành route hợp lệ để test kết nối
+    test_url = "https://mtartland.getflycrm.com/api/v6/accounts"
+    try:
+        # Thêm params limit=1 để query nhẹ nhất có thể, chỉ mục đích test API Key
+        res = requests.get(test_url, headers={"X-API-KEY": api_key}, params={"limit": 1}, timeout=10)
+        
+        if res.status_code == 200:
+            print("-> [OK] Kết nối API Getfly thành công!")
+            return True
+        elif res.status_code in [401, 403]:
+            print(f"-> [LỖI NGHIÊM TRỌNG] API Key không hợp lệ hoặc hết hạn! (Mã lỗi: {res.status_code})")
+            return False
+        else:
+            print(f"-> [LỖI NGHIÊM TRỌNG] API Getfly từ chối truy cập! (Mã lỗi: {res.status_code})")
+            print(f"Chi tiết: {res.text}")
+            return False
+    except Exception as e:
+        print(f"-> [LỖI KẾT NỐI] Không thể kết nối tới Getfly: {e}")
+        return False
+# ==========================================
+# 3. DANH SÁCH GID VÀ FILE ĐÍCH
 # ==========================================
 SOURCE_FILE_URL = "https://docs.google.com/spreadsheets/d/1HDqV74N8-i7FIQ4QVYfGMHuF0JdwSsVokiADXPPd-as/edit"
 
@@ -44,7 +72,7 @@ BRANCHES = {
 }
 
 # ==========================================
-# 3. HÀM XỬ LÝ CHÍNH
+# 4. HÀM XỬ LÝ CHÍNH
 # ==========================================
 def process_branch(gc, sh_source, branch_name, config):
     print(f"\n{'='*60}\nĐANG CHẠY CHO: {branch_name} (GID: {config['gid']})\n{'='*60}")
@@ -88,7 +116,7 @@ def process_branch(gc, sh_source, branch_name, config):
             link_gf = str(row_src[idx_link]).strip()
             account_name = str(row_src[idx_name]).strip()
             
-            # Tách ID số từ cuối link (ví dụ: .../view/46350 -> 46350)[cite: 1, 3]
+            # Tách ID số từ cuối link (ví dụ: .../view/46350 -> 46350)
             match = re.search(r'/(\d+)$', link_gf)
             if not match: continue
             getfly_id = match.group(1)
@@ -98,6 +126,10 @@ def process_branch(gc, sh_source, branch_name, config):
             
             try:
                 response = requests.get(url, headers=headers, params={"fields": "id,account_id,account_name,content,created_at", "limit": GETFLY_LIMIT}, timeout=10)
+                
+                # Ném lỗi ngay nếu API trả về mã lỗi (401, 403, 429...) thay vì "nuốt" lỗi
+                response.raise_for_status() 
+                
                 data = response.json()
                 comments = data.get('data', []) if 'data' in data else data.get('comments_data', {}).get('data', [])
 
@@ -110,13 +142,20 @@ def process_branch(gc, sh_source, branch_name, config):
                                 fp = f"{c.get('account_name', account_name)}|{content}|{created_at}"
                                 getfly_fingerprints.add(fp)
                                 if fp not in existing_fingerprints:
+                                    # Sử dụng getfly_id (từ CRM) để đảm bảo không nhầm với Mã học viên nội bộ
                                     results_to_append.append([getfly_id, c.get('account_name', account_name), content, created_at])
                                     existing_fingerprints.add(fp)
                         except: continue
-            except: pass
+                        
+            # Bắt và in ra các lỗi phát sinh (quá tải rate limit, sập mạng, v.v.)
+            except requests.exceptions.RequestException as e:
+                print(f"    [CẢNH BÁO] Lỗi gọi API cho ID {getfly_id}: {e}")
+            except Exception as e:
+                print(f"    [CẢNH BÁO] Lỗi xử lý dữ liệu cho ID {getfly_id}: {e}")
+                
             time.sleep(0.1)
 
-        # 4. Đối soát và ghi đè toàn bộ (Tránh lỗi 429)
+        # 4. Đối soát và ghi đè toàn bộ (Tránh lỗi 429 từ Google Sheets)
         header_target = existing_data[0] if existing_data else ["ID", "Tên", "Nội dung", "Thời gian"]
         final_rows = [header_target]
         delete_count = 0
@@ -142,11 +181,20 @@ def process_branch(gc, sh_source, branch_name, config):
         print(f"  [LỖI] {branch_name}: {e}")
 
 # ==========================================
-# 4. CHƯƠNG TRÌNH CHÍNH
+# 5. CHƯƠNG TRÌNH CHÍNH
 # ==========================================
 if __name__ == "__main__":
+    # 1. KIỂM TRA API TRƯỚC KHI CHẠY CODE CHÍNH
+    if not check_getfly_api(API_KEY):
+        print("\n[NGỪNG HOẠT ĐỘNG] Vui lòng kiểm tra lại file GETFLY_API_KEY.env và API Key của bạn!")
+        exit()
+
+    # 2. KHỞI TẠO KẾT NỐI GOOGLE SHEETS
     gc = gspread.oauth(credentials_filename='client_secret.json', authorized_user_filename='authorized_user.json')
     sh_source = gc.open_by_url(SOURCE_FILE_URL)
+    
+    # 3. CHẠY VÒNG LẶP CHO TỪNG CƠ SỞ
     for name, cfg in BRANCHES.items():
         process_branch(gc, sh_source, name, cfg)
+        
     print("\n[HOÀN TẤT] ĐỒNG BỘ TOÀN BỘ CƠ SỞ!")
