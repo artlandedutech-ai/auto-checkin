@@ -29,7 +29,7 @@ DISTRICT_CONFIG = {
     'Q5': 'https://docs.google.com/spreadsheets/d/1MWIErJuDO8Q_RFC2db9cj-cPH8HqWQPr32CFRXAR8lo/edit',
     'ONL': 'https://docs.google.com/spreadsheets/d/1SQGjDDPL9IMBVbwjkTAZ2eLVRFZA9UN-ibHEZcn2EuQ/edit',
     'PN': 'https://docs.google.com/spreadsheets/d/1mwPH4p32554toj4IOFDAO5OxeGe9OIbjI4uxq0Umqg0/edit',
-    'Q1': 'https://docs.google.com/spreadsheets/d/14HUnJ5GofNlNzPvjrVnlna9_-6Z8wo6tdzgPSV_oXYY/edit',
+    'Q1': 'https://docs.google.com/spreadsheets/d/10zNUv4YP8ny9fvxOZZ6jaHX5zYPBH07036hpB03Xc6I/edit',
     'AC': 'https://docs.google.com/spreadsheets/d/1wxXtrzhVT4vDSIQHhtMtCp9aapjA0D5OTgvtfBE46QU/edit',
     'DS1': 'https://docs.google.com/spreadsheets/d/1w-C05U58w4StjoCU_uvHlAejlIIa1wfnzESq7ht06n0/edit',
     'PVX': 'https://docs.google.com/spreadsheets/d/1ny8Av_wb_oQ_R21oL9ZmmhEza036Hru_VCG8Xr8qlAQ/edit',
@@ -145,14 +145,25 @@ def sync_dual_data():
                 idx_tn = headers.index('lich hoc thieu nhi') if 'lich hoc thieu nhi' in headers else -1
 
                 teacher_score = {}
-
+                
                 for row in kh_data[1:]:
                     if idx_gv == -1 or len(row) <= idx_gv: continue
+                    
+                    # 1. Lấy trạng thái của học viên hiện tại
+                    trang_thai = row[idx_nhom].strip() if (idx_nhom != -1 and len(row) > idx_nhom) else ""
+                    
+                    # 2. KIỂM TRA ĐIỀU KIỆN: Bỏ qua nếu trạng thái chứa "H3" hoặc "H1"
+                    if "H3" in trang_thai or "H1" in trang_thai:
+                        continue
+
                     gv_string = row[idx_gv].strip()
                     if not gv_string: continue
                     
                     gv_names = [g.strip() for g in gv_string.split(',')]
                     roles_in_this_row = []
+
+                    # 3. Lấy lại biến 'nhom' cho phần logic phân loại bên dưới (để đồng nhất với code cũ)
+                    nhom = trang_thai.upper()
 
                     if idx_mau != -1 and len(row) > idx_mau and row[idx_mau].strip(): roles_in_this_row.append("Giáo viên Luyện thi Màu")
                     if idx_chi != -1 and len(row) > idx_chi and row[idx_chi].strip(): roles_in_this_row.append("Giáo viên Luyện thi Chì")
@@ -160,7 +171,7 @@ def sync_dual_data():
                     if idx_tn != -1 and len(row) > idx_tn and row[idx_tn].strip(): roles_in_this_row.append("Giáo viên Thiếu nhi")
 
                     if not roles_in_this_row:
-                        nhom = row[idx_nhom].upper() if (idx_nhom != -1 and len(row) > idx_nhom) else ""
+                        # Sử dụng biến 'nhom' đã được gán ở bước 3
                         if any(x in nhom for x in ["A1", "A2", "A3"]): 
                             roles_in_this_row.append("Giáo viên Luyện thi Màu")
                             roles_in_this_row.append("Giáo viên Luyện thi Chì")
