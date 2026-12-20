@@ -28,7 +28,7 @@ DISTRICT_CONFIG = {
     'LDT': 'https://docs.google.com/spreadsheets/d/15weOoKn87DYXiiPQJF_2uGST12--42YJP1fOrrx2FwU/edit',
     'Q5': 'https://docs.google.com/spreadsheets/d/1MWIErJuDO8Q_RFC2db9cj-cPH8HqWQPr32CFRXAR8lo/edit',
     'ONL': 'https://docs.google.com/spreadsheets/d/1SQGjDDPL9IMBVbwjkTAZ2eLVRFZA9UN-ibHEZcn2EuQ/edit',
-    'PN': 'https://docs.google.com/spreadsheets/d/1mwPH4p32554toj4IOFDAO5OxeGe9OIbjI4uxq0Umqg0/edit',
+    'TS': 'https://docs.google.com/spreadsheets/d/1mwPH4p32554toj4IOFDAO5OxeGe9OIbjI4uxq0Umqg0/edit',
     'Q1': 'https://docs.google.com/spreadsheets/d/10zNUv4YP8ny9fvxOZZ6jaHX5zYPBH07036hpB03Xc6I/edit',
     'AC': 'https://docs.google.com/spreadsheets/d/1wxXtrzhVT4vDSIQHhtMtCp9aapjA0D5OTgvtfBE46QU/edit',
     'DS1': 'https://docs.google.com/spreadsheets/d/1w-C05U58w4StjoCU_uvHlAejlIIa1wfnzESq7ht06n0/edit',
