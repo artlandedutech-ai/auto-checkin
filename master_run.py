@@ -4,12 +4,18 @@ import subprocess
 import sys
 import os
 
+# Đường dẫn tương đối theo vị trí file này -> chạy được ở bất kỳ máy/thư mục nào
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LOG_FILE = os.path.join(BASE_DIR, "datalog", "log_auto.txt")
+os.chdir(BASE_DIR)  # các script con đọc client_secret.json, .env... theo thư mục hiện hành
+
 # ==========================================
 # 1. CẤU HÌNH BỘ GHI LOG (DUAL LOGGER)
 # ==========================================
 class Logger:
     # Gắn cứng đường dẫn tuyệt đối để file log luôn lưu đúng vị trí cố định
-    def __init__(self, filename=r"C:\Users\Admin\Documents\auto-checkin\datalog\log_auto.txt"):
+    def __init__(self, filename=None):
+        filename = filename or LOG_FILE
         # Tự động tạo thư mục datalog nếu chưa tồn tại
         os.makedirs(os.path.dirname(filename), exist_ok=True)
         
@@ -34,7 +40,7 @@ sys.stderr = sys.stdout
 # ==========================================
 # 2. CẤU HÌNH HỆ THỐNG VÀ LUỒNG CHẠY CODE
 # ==========================================
-PYTHON_EXE = r"C:\Users\Admin\AppData\Local\Programs\Python\Python314\python.exe"
+PYTHON_EXE = sys.executable  # dùng chính Python đang chạy master_run.py
 
 def run_all_scripts():
     print(f"\n{'='*60}")
@@ -91,7 +97,7 @@ schedule.every().day.at("22:00").do(run_all_scripts)
 
 print("🚀 HỆ THỐNG AUTO ĐÃ KÍCH HOẠT VÀ SẴN SÀNG!")
 print("⏳ Vui lòng treo Terminal này. Bộ lọc lịch trình sẽ tự động chạy vào 22:00 mỗi ngày...")
-print(r"📂 Đường dẫn file nhật ký lưu trữ: C:\Users\Admin\Documents\auto-checkin\datalog\log_auto.txt")
+print(f"📂 Đường dẫn file nhật ký lưu trữ: {LOG_FILE}")
 
 # Vòng lặp vô hạn để duy trì trạng thái ngủ đông cho tool qua đêm
 while True:

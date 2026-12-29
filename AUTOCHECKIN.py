@@ -63,8 +63,8 @@ BRANCHES = {
     "Lê Đức Thọ (LDT)": {"gid": 1293018535, "target_url": "https://docs.google.com/spreadsheets/d/15weOoKn87DYXiiPQJF_2uGST12--42YJP1fOrrx2FwU/edit"},
     "Phạm Văn Xảo (PVX)": {"gid": 2047654213, "target_url": "https://docs.google.com/spreadsheets/d/1ny8Av_wb_oQ_R21oL9ZmmhEza036Hru_VCG8Xr8qlAQ/edit"},
     "Online (ONL)": {"gid": 1618453390, "target_url": "https://docs.google.com/spreadsheets/d/1SQGjDDPL9IMBVbwjkTAZ2eLVRFZA9UN-ibHEZcn2EuQ/edit"},
-    "Phú Nhuận (PN)": {"gid": 23167657, "target_url": "https://docs.google.com/spreadsheets/d/1mwPH4p32554toj4IOFDAO5OxeGe9OIbjI4uxq0Umqg0/edit"},
-    "Quận 1 (Q1)": {"gid": 485135724, "target_url": "https://docs.google.com/spreadsheets/d/14HUnJ5GofNlNzPvjrVnlna9_-6Z8wo6tdzgPSV_oXYY/edit"},
+    "Tân Sơn (TS)": {"gid": 23167657, "target_url": "https://docs.google.com/spreadsheets/d/1mwPH4p32554toj4IOFDAO5OxeGe9OIbjI4uxq0Umqg0/edit"},
+    "Quận 1 (Q1)": {"gid": 485135724, "target_url": "https://docs.google.com/spreadsheets/d/10zNUv4YP8ny9fvxOZZ6jaHX5zYPBH07036hpB03Xc6I/edit"},
     "Âu Cơ (AC)": {"gid": 787184550, "target_url": "https://docs.google.com/spreadsheets/d/1wxXtrzhVT4vDSIQHhtMtCp9aapjA0D5OTgvtfBE46QU/edit"},
     "Đường Số 1 (DS1)": {"gid": 1946946695, "target_url": "https://docs.google.com/spreadsheets/d/1w-C05U58w4StjoCU_uvHlAejlIIa1wfnzESq7ht06n0/edit"},
     "Nguyễn Sơn (NS)": {"gid": 575590633, "target_url": "https://docs.google.com/spreadsheets/d/1Ix3tXM6_J25mQtAcRZfUdnaMeOsbDxt1q6D9bVZuF7U/edit"},
@@ -110,6 +110,7 @@ def process_branch(gc, sh_source, branch_name, config):
 
         results_to_append = []
         getfly_fingerprints = set()
+        failed_ids = set()  # ID gọi API lỗi -> không được xoá dữ liệu cũ của các ID này
 
         # 3. Quét từng học viên bằng ID số trích xuất từ link
         for idx, row_src in enumerate(source_values[1:]):
@@ -149,8 +150,10 @@ def process_branch(gc, sh_source, branch_name, config):
                         
             # Bắt và in ra các lỗi phát sinh (quá tải rate limit, sập mạng, v.v.)
             except requests.exceptions.RequestException as e:
+                failed_ids.add(getfly_id)
                 print(f"    [CẢNH BÁO] Lỗi gọi API cho ID {getfly_id}: {e}")
             except Exception as e:
+                failed_ids.add(getfly_id)
                 print(f"    [CẢNH BÁO] Lỗi xử lý dữ liệu cho ID {getfly_id}: {e}")
                 
             time.sleep(0.1)
@@ -163,6 +166,9 @@ def process_branch(gc, sh_source, branch_name, config):
         for row in existing_data[1:]:
             if len(row) >= 4:
                 fp = f"{row[1]}|{row[2]}|{row[3]}"
+                if str(row[0]).strip() in failed_ids:
+                    final_rows.append(row)  # giữ nguyên vì không lấy được dữ liệu mới
+                    continue
                 if fp in existing_sheet_records and fp not in getfly_fingerprints:
                     delete_count += 1
                     continue
